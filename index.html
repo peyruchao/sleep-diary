@@ -118,7 +118,14 @@ label small{display:block;font-size:13px;color:var(--mute);opacity:.85;margin-to
 <div><span class="mute small">實際睡眠</span><b id="sTst">—</b></div>
 <div><span class="mute small">睡眠效率</span><b id="sEff">—</b></div>
 </div>
-<div class="row"><button class="pri" id="save">儲存</button><button id="clear">清空這頁</button><button id="del">刪除這天</button><span id="msg" class="mute"></span></div>
+<style>
+.pill{display:inline-block;font-size:13px;font-weight:700;line-height:1.4;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--soft);white-space:nowrap}
+.pill.dr{color:var(--acc);border-color:var(--acc)}
+.pill.ok{background:var(--ink);color:#111;border-color:var(--ink)}
+.it .pill{font-size:12px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+</style>
+<div class="row" style="margin-top:24px"><span class="pill" id="st">尚未存檔</span><span class="mute small">可以分次填：先按「暫存」，之後回來繼續填；全部填完按「確認填入表格」，才會出現在原始表格和分析裡。</span></div>
+<div class="row"><button id="draft">暫存</button><button class="pri" id="save">確認填入表格</button><button id="clear">清空這頁</button><button id="del">刪除這天</button><span id="msg" class="mute"></span></div>
 </section>
 
 <style>
@@ -281,6 +288,11 @@ let prof={};
 try{prof=JSON.parse($('sp').textContent)||{}}catch(e){prof={}}
 try{const lp=JSON.parse(localStorage.getItem(LS+'-p')||'null');if(lp&&!Object.keys(prof).length)prof=lp}catch(e){}
 
+const done=r=>!!r&&r.status!=='draft';
+const DK=()=>Object.keys(recs).filter(k=>done(recs[k])).sort();
+const REQ={bed:'就寢時間',tryT:'嘗試入睡時間',latency:'睡著所需時間',wakes:'醒來的次數',wakeMin:'總計醒來的時間',finalWake:'最後醒來時間',up:'起床時間',quality:'睡眠品質',alarm:'有無使用鬧鐘'};
+function setSt(){const r=recs[$('date').value],p=$('st');
+  if(!r){p.className='pill';p.textContent='尚未存檔'}else if(done(r)){p.className='pill ok';p.textContent='已填入表格'}else{p.className='pill dr';p.textContent='草稿・尚未填入表格'}}
 const race=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
 const use=n=>{try{return window.claude&&window.claude.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
 
@@ -297,7 +309,7 @@ function fillForm(r){
   if(!$('dayType').value&&$('date').value)$('dayType').value=isRest($('date').value)?'休息日':'工作日';
   calc();
 }
-function setDate(d){$('date').value=d;$('wk').value=wkOf(d);fillForm(recs[d]);}
+function setDate(d){$('date').value=d;$('wk').value=wkOf(d);fillForm(recs[d]);$('save').dataset.sure='';$('save').textContent='確認填入表格';setSt();}
 function stats(r){
   const tib=diff(r.bed,r.up);
   const win=diff(r.tryT||r.bed,r.finalWake);
@@ -315,7 +327,7 @@ function calc(){
 
 const pos=t=>{const m=mins(t);if(m==null)return null;return Math.min(100,Math.max(0,(((m-1200)+1440)%1440)/1080*100))};
 function renderTL(){
-  const ks=Object.keys(recs).sort().reverse().slice(0,14);
+  const ks=DK().reverse().slice(0,14);
   if(!ks.length){$('tl').innerHTML='<p class="mute">還沒有紀錄。</p>';return}
   const ticks=[20,22,0,2,4,6,8,10,12,14];
   let h='<div class="axis"><div></div><div>'+ticks.map((t,i)=>'<i style="left:'+(i/9*100)+'%">'+t+'</i>').join('')+'</div></div>';
@@ -337,7 +349,7 @@ function renderList(){
   $('list').innerHTML=ks.map(k=>{const r=recs[k],s=stats(r);
     const bits=[r.bed&&'上床 '+r.bed,r.latency!=null&&'入睡 '+r.latency+' 分',r.finalWake&&'醒來 '+r.finalWake,r.up&&'起床 '+r.up,r.quality&&'品質 '+r.quality,s.eff!=null&&'效率 '+s.eff+'%'].filter(Boolean);
     const a=pos(r.bed),b=pos(r.up);const mini=a!=null&&b!=null?'<div class="mini"><i style="left:'+a+'%;width:'+Math.max(1,b-a)+'%"></i></div>':'';
-    return '<div class="it"><div><b>'+esc(k.replace(/-/g,'/'))+' '+esc(wkOf(k))+'</b><p>'+esc(bits.join('・')||'尚未填寫')+'</p>'+mini+'</div><div class="row"><button data-e="'+esc(k)+'">編輯</button><button data-c="'+esc(k)+'">複製</button></div></div>'}).join('');
+    return '<div class="it"><div><b>'+esc(k.replace(/-/g,'/'))+' '+esc(wkOf(k))+'</b>'+(done(r)?'':'<span class="pill dr">草稿</span>')+'<p>'+esc(bits.join('・')||'尚未填寫')+'</p>'+mini+'</div><div class="row"><button data-e="'+esc(k)+'">編輯</button><button data-c="'+esc(k)+'">複製</button></div></div>'}).join('');
 }
 /* ---------- 分析 ---------- */
 let RANGE=7;
@@ -353,7 +365,7 @@ function cols(id,lid,items,max,ref,refTxt,warn,fmt){
   $(lid).innerHTML=items.map(it=>'<span>'+esc(md(it.k))+'</span>').join('');
 }
 function renderAnalysis(){
-  let ks=Object.keys(recs).sort();
+  let ks=DK();
   if(RANGE)ks=ks.slice(-RANGE);
   const rows=ks.map(k=>({k,r:recs[k],s:stats(recs[k])}));
   const tst=rows.map(x=>x.s.tst).filter(v=>v!=null);
@@ -389,7 +401,7 @@ function renderAnalysis(){
   const W=rows.filter(x=>x.r.dayType==='工作日'&&x.s.tst!=null),R=rows.filter(x=>x.r.dayType==='休息日'&&x.s.tst!=null);
   if(W.length&&R.length){const a=avg(W.map(x=>x.s.tst)),b=avg(R.map(x=>x.s.tst));o.push('休息日平均睡 '+(b/60).toFixed(1)+' 小時，工作日 '+(a/60).toFixed(1)+' 小時'+(b-a>=60?'，休息日明顯在補眠。':'。'))}
   // 白天的咖啡因記在當天，影響的是當晚，也就是下一天那筆的入睡時間
-  const pairs=rows.map(x=>({c:x.r,n:recs[addDays(x.k,1)]})).filter(p=>p.n&&p.n.latency!=null&&(p.c.caffeine||p.c.caffeineLast));
+  const pairs=rows.map(x=>({c:x.r,n:done(recs[addDays(x.k,1)])?recs[addDays(x.k,1)]:null})).filter(p=>p.n&&p.n.latency!=null&&(p.c.caffeine||p.c.caffeineLast));
   const late=pairs.filter(p=>mins(p.c.caffeineLast)>=840),early=pairs.filter(p=>!(mins(p.c.caffeineLast)>=840));
   if(late.length&&early.length)o.push('下午 2 點後還喝咖啡因的那晚，平均 '+Math.round(avg(late.map(p=>p.n.latency)))+' 分鐘睡著；較早喝完的那晚是 '+Math.round(avg(early.map(p=>p.n.latency)))+' 分鐘。');
   $('obs').innerHTML=o.map(t=>'<li>'+esc(t)+'</li>').join('');
@@ -429,16 +441,16 @@ const NOTE2='說明 2：被別人或鬧鐘叫醒填「是」；自然醒，或�
 const CN='一二三四五六七八九十';
 function addDays(s,n){const [y,m,d]=s.split('-').map(Number);const x=new Date(y,m-1,d+n);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())}
 function weeks(){
-  const ks=Object.keys(recs).sort();if(!ks.length)return [];
+  const ks=DK();if(!ks.length)return [];
   const out=[];let start=ks[0];const last=ks[ks.length-1];
   while(start<=last){const days=[...Array(7)].map((_,i)=>addDays(start,i));
-    if(days.some(d=>recs[d]))out.push(days);start=addDays(start,7)}
+    if(days.some(d=>done(recs[d])))out.push(days);start=addDays(start,7)}
   return out;
 }
 const wkTitle=i=>'第'+(i<10?CN[i]:String(i+1))+'星期的睡眠日記';
 const profLine=()=>'姓名：'+(prof.name||'')+'　性別：'+(prof.sex||'')+'　年齡：'+(prof.age||'')+'　病歷號碼：'+(prof.mrn||'');
 function grid(days){
-  return PROWS.map(([lab,f])=>lab==='sec'?{sec:f}:{lab,cells:days.map(d=>recs[d]?String(f(recs[d])):(lab==='日期'?md(d):lab==='星期幾'?wkOf(d):''))});
+  return PROWS.map(([lab,f])=>lab==='sec'?{sec:f}:{lab,cells:days.map(d=>done(recs[d])?String(f(recs[d])):(lab==='日期'?md(d):lab==='星期幾'?wkOf(d):''))});
 }
 function renderPaper(){
   const W=weeks();
@@ -501,15 +513,23 @@ async function persist(note){
 
 $('date').addEventListener('change',()=>setDate($('date').value));
 document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',calc));
+function store(status){const r=readForm();if(!r.date){$('msg').textContent='請先選日期。';return null}
+  r.status=status;recs[r.date]=r;render();setSt();return r}
+$('draft').addEventListener('click',()=>{const r=store('draft');
+  if(r)persist('已暫存 '+md(r.date)+'，之後可以回來繼續填。')});
 $('save').addEventListener('click',()=>{
-  const r=readForm();if(!r.date){$('msg').textContent='請先選日期。';return}
-  recs[r.date]=r;render();persist('已儲存 '+r.date.replace(/-/g,'/'));
+  const r=readForm(),b=$('save');if(!r.date){$('msg').textContent='請先選日期。';return}
+  const miss=Object.keys(REQ).filter(k=>r[k]==null||r[k]==='').map(k=>REQ[k]);
+  if(miss.length&&b.dataset.sure!==r.date){b.dataset.sure=r.date;b.textContent='仍要填入表格';
+    $('msg').textContent='還沒填：'+miss.join('、')+'。可以先按「暫存」，或再按一次直接填入。';return}
+  b.dataset.sure='';b.textContent='確認填入表格';
+  store('done');persist('已填入表格：'+md(r.date)+'（'+wkOf(r.date)+'）');
 });
 $('clear').addEventListener('click',()=>{fillForm(null);$('msg').textContent='已清空表格（尚未儲存）'});
 $('del').addEventListener('click',()=>{
   const d=$('date').value;if(!recs[d]){$('msg').textContent='這天沒有存過的紀錄。';return}
   if($('del').dataset.sure!==d){$('del').dataset.sure=d;$('del').textContent='再按一次確認刪除';return}
-  delete recs[d];$('del').dataset.sure='';$('del').textContent='刪除這天';fillForm(null);render();persist('已刪除 '+d.replace(/-/g,'/'));
+  delete recs[d];$('del').dataset.sure='';$('del').textContent='刪除這天';fillForm(null);render();setSt();persist('已刪除 '+d.replace(/-/g,'/'));
 });
 $('list').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
