@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>睡眠日誌</title>
+<meta name="claude:search" content="依照醫院睡眠日誌格式設計的線上紀錄頁。分成「記錄」和「分析」兩個分頁：手動填寫每天的睡眠，並依紙本格式匯出；分析頁有平均值、長條圖和每晚睡眠時間軸。深灰、黑白為主的簡潔工具，下方有固定的章節導覽列，類似睡眠追蹤 app 或紙本睡眠紀錄表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#151517;--pan:#1f1f22;--pan2:#26262a;--in:#19191c;--line:#2f2f34;--line2:#3d3d43;--ink:#f4f4f5;--mute:#9a9aa1;--soft:#d4d4d8;--acc:#6fd3e0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px;scroll-padding-bottom:100px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip;padding-bottom:110px;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:0 auto;padding:0 16px 24px}
+h1{font-size:clamp(30px,5.5vw,40px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+h2{font-size:19px;line-height:1.25;margin:0 0 4px;color:var(--acc);font-weight:700}
+p{margin:0}.mute{color:var(--mute)}.small{font-size:14px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line2);background:var(--pan2);color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{border-color:#55555c}
+button.pri{background:var(--ink);border-color:var(--ink);color:#111;font-weight:700}
+button.pri:hover{background:#fff}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:46px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--in);color:var(--ink);transition:border-color .15s}
+input:hover,select:hover,textarea:hover{border-color:var(--line2)}
+input::placeholder,textarea::placeholder{color:#5f5f66}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:24px;margin-top:16px;box-shadow:0 1px 0 #ffffff08 inset,0 10px 30px #0000003a}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.chips{display:flex;gap:6px}
+.chips button{transition:none;flex:1;min-height:46px;padding:0 8px;background:var(--in);border-color:var(--line);color:var(--soft)}
+.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#111;font-weight:700}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1080px;margin:0 auto;padding:32px 16px 0}
+.hrow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+header p{margin-top:8px;max-width:58ch;font-size:15px}
+.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:20px;overflow:hidden;margin-top:22px}
+.hero div{background:var(--pan);padding:16px 18px}
+.hero small{display:block;font-size:13px;color:var(--mute)}
+.hero b{display:block;font-size:clamp(22px,3.6vw,30px);font-weight:700;line-height:1.2;margin-top:2px}
+.hero b.warn{color:var(--acc)}
+.hero em{font-style:normal;font-size:13px;color:var(--mute)}
+@media(max-width:560px){.hero{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tabs{display:inline-flex;gap:4px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:4px;margin-top:22px}
+.tabs button{border:0;min-height:40px;border-radius:10px;background:none;color:var(--mute);font-size:16px;font-weight:700;padding:0 22px}
+.tabs button[aria-selected=true]{background:var(--ink);color:#111}
+</style>
+<header>
+<div class="hrow"><div><h1>睡眠日誌</h1>
+<p class="mute">照台大醫院睡眠日誌的格式。早上起床後記昨晚的睡眠，晚上睡前記今天白天的作息。</p></div>
+<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M28 6a17 17 0 1 0 10 24A14 14 0 0 1 28 6z" fill="none" stroke="#d4d4d8" stroke-width="2"/><circle cx="34" cy="10" r="1.6" fill="#6fd3e0"/></svg></div>
+<div class="hero" id="hero"></div>
+<div class="tabs" role="tablist">
+<button role="tab" id="tabLog" aria-selected="true" aria-controls="pLog">記錄</button>
+<button role="tab" id="tabAna" aria-selected="false" aria-controls="pAna">分析</button>
+</div>
+</header>
+
+<main>
+<div id="pLog" role="tabpanel">
+<style>
+.nl textarea{min-height:96px;resize:vertical;margin-top:12px}
+#nlMsg,#msg,#expMsg{font-size:14px}
+.top{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:12px;margin-top:14px}
+fieldset{border:0;padding:0;margin:28px 0 0}
+legend{font-weight:700;font-size:15px;padding:0;margin-bottom:2px;color:var(--soft);display:flex;align-items:center;gap:10px;width:100%}
+legend::after{content:"";flex:1;height:1px;background:var(--line)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px;margin-top:10px}
+@media(max-width:560px){.sum{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sum div{padding:10px}.sum b{font-size:16px}.g{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.g label:has(.chips),.g label:has(#note){grid-column:1/-1}.hrow svg{display:none}}
+label>span{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-bottom:6px}
+label small{display:block;font-size:13px;color:var(--mute);opacity:.85;margin-top:3px}
+.hit{border-color:var(--acc)!important;box-shadow:0 0 0 3px #6fd3e030}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:28px}
+.sum div{background:var(--in);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.sum b{display:block;font-size:24px;font-weight:700;line-height:1.2;margin-top:2px}
+</style>
+
+<section class="card" id="sForm">
+<h2>填寫日誌</h2>
+<p class="mute small">日期用起床那天。凌晨過了 12 點才上床，還是算同一天早上這一筆。</p>
+<div class="top">
+<label><span>日期</span><span style="display:flex;gap:8px;margin:0"><input type="date" id="date"><button type="button" id="toToday" style="flex:none;padding:0 12px">今天</button></span></label>
+<label><span>星期</span><input id="wk" readonly tabindex="-1"></label>
+<label><span>工作日或休息日</span><select id="dayType" hidden><option value=""></option><option>工作日</option><option>休息日</option></select><div class="chips" data-for="dayType"></div></label>
+</div>
+<fieldset><legend>早上填：昨晚的睡眠</legend>
+<div class="g">
+<label><span>就寢時間</span><input type="time" id="bed"><small>躺上床的時間</small></label>
+<label><span>嘗試入睡時間</span><input type="time" id="tryT"><small>關燈、準備睡的時間</small></label>
+<label><span>睡著所需時間（分鐘）</span><input type="number" min="0" inputmode="numeric" id="latency"></label>
+<label><span>醒來的次數</span><input type="number" min="0" inputmode="numeric" id="wakes"><small>最後醒來不算</small></label>
+<label><span>總計醒來的時間（分鐘）</span><input type="number" min="0" inputmode="numeric" id="wakeMin"><small>最後醒來不算</small></label>
+<label><span>最後醒來時間</span><input type="time" id="finalWake"></label>
+<label><span>起床時間</span><input type="time" id="up"><small>真的下床的時間</small></label>
+<label><span>自覺睡眠品質</span><select id="quality" hidden><option value=""></option><option value="1">1 非常差</option><option value="2">2 差</option><option value="3">3 普通</option><option value="4">4 好</option><option value="5">5 非常好</option></select><div class="chips" data-for="quality"></div><small id="qTxt">1 非常差 → 5 非常好</small></label>
+<label><span>有無使用鬧鐘</span><select id="alarm" hidden><option value=""></option><option>是</option><option>否</option></select><div class="chips" data-for="alarm"></div><small>被鬧鐘或別人叫醒＝是；自己醒來＝否</small></label>
+<label><span>備註</span><input id="note" placeholder="例如：感冒、壓力大"></label>
+</div></fieldset>
+<fieldset><legend>睡前填：今天白天</legend>
+<div class="g">
+<label><span>小睡次數</span><input type="number" min="0" inputmode="numeric" id="naps"></label>
+<label><span>小睡總共幾分鐘</span><input type="number" min="0" inputmode="numeric" id="napMin"></label>
+<label><span>喝酒量（cc／種類）</span><input id="alcohol" placeholder="250cc 啤酒"></label>
+<label><span>最後一次喝酒時間</span><input type="time" id="alcoholLast"></label>
+<label><span>咖啡因飲料（cc／種類）</span><input id="caffeine" placeholder="350cc 咖啡"><small>咖啡、茶、可樂等</small></label>
+<label><span>最後一次咖啡因時間</span><input type="time" id="caffeineLast"></label>
+<label><span>助眠藥物名稱／劑量</span><input id="med"></label>
+<label><span>服藥時間</span><input type="time" id="medTime"></label>
+<label><span>照光時間</span><input id="light" placeholder="07:30-08:00"></label>
+<label><span>運動時間</span><input id="exercise" placeholder="19:00-19:40"></label>
+</div></fieldset>
+<div class="sum">
+<div><span class="mute small">躺床時間</span><b id="sTib">—</b></div>
+<div><span class="mute small">實際睡眠</span><b id="sTst">—</b></div>
+<div><span class="mute small">睡眠效率</span><b id="sEff">—</b></div>
+</div>
+<div class="row"><button class="pri" id="save">儲存</button><button id="clear">清空這頁</button><button id="del">刪除這天</button><span id="msg" class="mute"></span></div>
+</section>
+
+<style>
+details.card>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary h2{margin:0}
+details.card>summary::after{content:"展開";font-size:14px;color:var(--soft);border:1px solid var(--line2);border-radius:10px;padding:6px 12px;flex:none}
+details.card[open]>summary::after{content:"收合"}
+.prof{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:12px;margin-top:12px}
+.scroll{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:10px}
+.paper{border-collapse:collapse;font-size:14px;min-width:760px;width:100%}
+.paper th,.paper td{border:1px solid var(--line2);padding:6px 8px;text-align:center;white-space:nowrap}
+.paper th:first-child,.paper td:first-child{text-align:start;white-space:normal;min-width:190px;background:var(--in)}
+.paper .sec td{background:var(--pan2);font-weight:700;text-align:start}
+.paper caption{text-align:start;font-weight:700;padding:10px 8px}
+</style>
+<details class="card" id="sExp">
+<summary><h2>匯出原始表格</h2></summary>
+<p class="mute small" style="margin-top:8px">照台大醫院睡眠日誌的格式排好，每 7 天一張表，欄位順序和紙本一樣。基本資料填一次就好，匯出時會放在表頭。下方也可以備份全部資料，搬到別台裝置。</p>
+<div class="prof">
+<label><span>姓名</span><input id="pName"></label>
+<label><span>性別</span><input id="pSex"></label>
+<label><span>年齡</span><input id="pAge" inputmode="numeric"></label>
+<label><span>病歷號碼</span><input id="pMrn"></label>
+</div>
+<div class="row">
+<button class="pri" id="dlHtml">下載列印版（可存 PDF）</button>
+<button id="dlCsv">下載 Excel 用 CSV</button>
+<button id="cpTsv">複製表格</button>
+<button id="saveProf">儲存基本資料</button>
+<button id="bkOut">備份資料（.json）</button>
+<label style="display:inline-flex"><input type="file" id="bkIn" accept=".json,application/json" hidden><span role="button" tabindex="0" id="bkInBtn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line2);background:var(--pan2);color:var(--ink);font-size:15px;margin:0;cursor:pointer">匯入備份</span></label>
+<span id="expMsg" class="mute"></span>
+</div>
+<div id="paperView"></div>
+</details>
+
+<style>
+.list{margin-top:10px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 16px;background:var(--in);border:1px solid var(--line);border-radius:14px;margin-top:8px}
+.it .mini{position:relative;height:6px;background:#2a2a2f;border-radius:3px;margin-top:8px;overflow:hidden}
+.it .mini i{position:absolute;top:0;bottom:0;background:var(--soft);border-radius:3px}
+.it p{font-size:14px;color:var(--mute)}
+.it b{font-size:17px}
+.it .row{margin:0;gap:8px}
+.it .row button{min-height:40px;padding:0 14px}
+#copyBox{display:none;min-height:160px;margin-top:10px}
+</style>
+<section class="card" id="sRec">
+<h2>所有紀錄</h2>
+<p class="mute small">按「複製」會把那天整理成跟紙本一樣順序的文字。</p>
+<div class="list" id="list"></div>
+<textarea id="copyBox" readonly></textarea>
+</section>
+</div>
+
+<div id="pAna" role="tabpanel" hidden>
+<style>
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.seg button{min-height:40px;padding:0 14px;font-size:15px}
+.seg button{background:var(--in)}
+.seg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#111;font-weight:700}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:16px}
+.kpi div{background:var(--in);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font-size:24px;font-weight:700;line-height:1.2;margin-top:2px}
+.kpi b.warn{color:var(--acc)}
+.kpi small{display:block;font-size:13px;color:var(--mute)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:12px}
+.ch{background:var(--in);border:1px solid var(--line);border-radius:16px;padding:16px}
+.ch h3{font-size:16px;margin:0 0 2px}
+.ch p{font-size:13px;color:var(--mute)}
+.cols{position:relative;height:160px;display:flex;align-items:flex-end;gap:4px;margin-top:24px;border-bottom:1px solid var(--line2);background:repeating-linear-gradient(to top,transparent 0 39px,#ffffff08 39px 40px)}
+.col{flex:1;max-width:44px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.col i{display:block;width:72%;background:#7d7d85;border-radius:6px 6px 2px 2px;min-height:3px}
+.col i.warn{background:var(--acc)}
+.col em{font-style:normal;font-size:12px;position:absolute;transform:translateY(-100%);padding-bottom:2px;white-space:nowrap}
+.ref{position:absolute;left:0;right:0;border-top:1px dashed #ffffff70;pointer-events:none}
+.ref span{position:absolute;right:0;top:-20px;font-size:12px;color:var(--mute)}
+.labs{display:flex;gap:4px;margin-top:4px}
+.labs span{flex:1;max-width:44px;text-align:center;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.obs{margin:16px 0 0;padding-left:20px}
+.obs li{margin-top:6px}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+</style>
+<section class="card" id="sSum">
+<h2>摘要</h2>
+<div class="seg" id="range"><button data-r="7" aria-pressed="true">最近 7 晚</button><button data-r="14" aria-pressed="false">最近 14 晚</button><button data-r="0" aria-pressed="false">全部</button></div>
+<div class="kpi" id="kpi"></div>
+<ul class="obs" id="obs"></ul>
+<p class="mute small" style="margin-top:12px">強調色代表超出參考值。參考值是一般常用的對照，不是診斷；怎麼解讀請和醫師討論。</p>
+</section>
+<section class="card" id="sCh">
+<h2>圖表</h2>
+<p class="mute small">期間跟著上方摘要的選擇。</p>
+<div class="charts">
+<div class="ch"><h3>每晚實際睡眠（小時）</h3><p>虛線是成人建議的 7 小時</p><div class="cols" id="cTst"></div><div class="labs" id="lTst"></div></div>
+<div class="ch"><h3>睡著所需時間（分鐘）</h3><p>虛線 30 分鐘，超過常被視為入睡困難</p><div class="cols" id="cLat"></div><div class="labs" id="lLat"></div></div>
+<div class="ch"><h3>睡眠效率（%）</h3><p>實際睡眠 ÷ 躺床時間，虛線 85%</p><div class="cols" id="cEff"></div><div class="labs" id="lEff"></div></div>
+</div>
+</section>
+<style>
+.axis,.tl{display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:center}
+.axis div:last-child{position:relative;height:20px;font-size:13px;color:var(--mute)}
+.axis i{position:absolute;font-style:normal;transform:translateX(-50%)}
+.tl{margin-top:8px}.tl>span{font-size:14px}
+.trk{position:relative;height:24px;background:var(--in);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.trk .b{position:absolute;top:0;bottom:0;background:#4a4a50}
+.trk .s{position:absolute;top:5px;bottom:5px;background:var(--soft);border-radius:5px}
+</style>
+<section class="card" id="sTl">
+<h2>每晚時間軸</h2>
+<div class="key"><span><i style="background:#4a4a50"></i>躺在床上</span><span><i style="background:var(--soft)"></i>睡著（扣除入睡時間，半夜醒來未扣）</span></div>
+<div id="tl" style="margin-top:12px"></div>
+</section>
+</div>
+<p class="mute small" style="margin-top:18px">紀錄只存在這台裝置的瀏覽器裡，不會上傳到任何地方。換裝置時，請在「匯出原始表格」用「備份資料」和「匯入備份」搬移；清除瀏覽器資料會一併刪掉紀錄，記得定期備份。</p>
+</main>
+
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:0 12px calc(12px + env(safe-area-inset-bottom));pointer-events:none}
+.dock>div{pointer-events:auto;max-width:720px;margin:0 auto;display:flex;gap:8px;align-items:center;padding:6px;background:#1c1c1fe6;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line2);border-radius:18px;box-shadow:0 12px 34px #00000080}
+.dock .tg{display:flex;flex:none;background:var(--in);border-radius:13px;padding:3px}
+.dock .tg button{min-height:38px;border-radius:10px;border:0;padding:0 12px;background:none;color:var(--mute);font-weight:700;font-size:15px}
+.dock .tg button[aria-pressed=true]{background:var(--ink);color:#111}
+.dock nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.dock nav a{flex:none;color:var(--mute);text-decoration:none;font-size:15px;font-weight:500;padding:9px 12px;border-radius:10px;white-space:nowrap}
+.dock nav a.on{color:var(--ink);background:#ffffff14}
+</style>
+<div class="dock"><div>
+<div class="tg"><button id="dLog" aria-pressed="true">記錄</button><button id="dAna" aria-pressed="false">分析</button></div>
+<nav id="dnav" aria-label="跳到區塊"></nav>
+</div></div>
+
+<script id="sd" type="application/json">{}</script>
+<script id="sp" type="application/json">{}</script>
+<script>
+{
+const SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const $=id=>document.getElementById(id);
+const K=['dayType','bed','tryT','latency','wakes','wakeMin','finalWake','up','quality','alarm','note','naps','napMin','alcohol','alcoholLast','caffeine','caffeineLast','med','medTime','light','exercise'];
+const NUM=['latency','wakes','wakeMin','quality','naps','napMin'];
+const WK='日一二三四五六';
+const LS='sleepdiary-v1';
+const pad=n=>String(n).padStart(2,'0');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const wkOf=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return '星期'+WK[new Date(y,m-1,d).getDay()]};
+const mins=t=>{if(!/^\d{1,2}:\d{2}$/.test(t||''))return null;const [h,m]=t.split(':').map(Number);return h*60+m};
+const diff=(a,b)=>{const x=mins(a),y=mins(b);return x==null||y==null?null:((y-x)+1440)%1440};
+const hm=n=>n==null||isNaN(n)?'—':Math.floor(n/60)+' 小時 '+(n%60)+' 分';
+
+let recs={};
+try{recs=JSON.parse($('sd').textContent)||{}}catch(e){recs={}}
+let local={};
+try{local=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){}
+if(Object.keys(local).length||localStorage.getItem(LS)!==null)recs=local;
+let prof={};
+try{prof=JSON.parse($('sp').textContent)||{}}catch(e){prof={}}
+try{const lp=JSON.parse(localStorage.getItem(LS+'-p')||'null');if(lp&&!Object.keys(prof).length)prof=lp}catch(e){}
+
+const race=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+const use=n=>{try{return window.claude&&window.claude.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+
+const isRest=s=>{if(!s)return false;const [y,m,d]=s.split('-').map(Number);const w=new Date(y,m-1,d).getDay();return w===0||w===6};
+
+function readForm(){
+  const r={date:$('date').value};
+  for(const k of K){let v=$(k).value.trim();if(v==='')continue;r[k]=NUM.includes(k)?Number(v):v}
+  return r;
+}
+function fillForm(r){
+  for(const k of K){$(k).value=r&&r[k]!=null?r[k]:'';$(k).classList.remove('hit')}
+  document.querySelectorAll('.chips .hit').forEach(x=>x.classList.remove('hit'));
+  if(!$('dayType').value&&$('date').value)$('dayType').value=isRest($('date').value)?'休息日':'工作日';
+  calc();
+}
+function setDate(d){$('date').value=d;$('wk').value=wkOf(d);fillForm(recs[d]);}
+function stats(r){
+  const tib=diff(r.bed,r.up);
+  const win=diff(r.tryT||r.bed,r.finalWake);
+  const tst=win==null?null:Math.max(0,win-(r.latency||0)-(r.wakeMin||0));
+  const eff=tib&&tst!=null?Math.round(tst/tib*100):null;
+  return {tib,tst,eff};
+}
+function syncChips(){document.querySelectorAll('.chips').forEach(c=>{const v=$(c.dataset.for).value;c.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v?'true':'false'))});
+  const q=$('quality').value;$('qTxt').textContent=q?$('quality').selectedOptions[0].textContent:'1 非常差 → 5 非常好'}
+function calc(){
+  syncChips();
+  const s=stats(readForm());
+  $('sTib').textContent=hm(s.tib);$('sTst').textContent=hm(s.tst);$('sEff').textContent=s.eff==null?'—':s.eff+'%';
+}
+
+const pos=t=>{const m=mins(t);if(m==null)return null;return Math.min(100,Math.max(0,(((m-1200)+1440)%1440)/1080*100))};
+function renderTL(){
+  const ks=Object.keys(recs).sort().reverse().slice(0,14);
+  if(!ks.length){$('tl').innerHTML='<p class="mute">還沒有紀錄。</p>';return}
+  const ticks=[20,22,0,2,4,6,8,10,12,14];
+  let h='<div class="axis"><div></div><div>'+ticks.map((t,i)=>'<i style="left:'+(i/9*100)+'%">'+t+'</i>').join('')+'</div></div>';
+  h+=ks.map(k=>{
+    const r=recs[k];let bars='';
+    const a=pos(r.bed),b=pos(r.up);
+    if(a!=null)bars+='<div class="b" style="left:'+a+'%;width:'+Math.max(0.6,(b!=null?b:a)-a)+'%"></div>';
+    const st=mins(r.tryT||r.bed);
+    if(st!=null){const sOn=pad(Math.floor(((st+(r.latency||0))%1440)/60))+':'+pad((st+(r.latency||0))%60);
+      const s1=pos(sOn),s2=pos(r.finalWake);
+      if(s1!=null)bars+='<div class="s" style="left:'+s1+'%;width:'+Math.max(0.6,(s2!=null?s2:s1)-s1)+'%"></div>';}
+    return '<div class="tl"><span>'+esc(md(k))+' 週'+esc(wkOf(k).slice(2))+'</span><div class="trk">'+bars+'</div></div>';
+  }).join('');
+  $('tl').innerHTML=h;
+}
+function renderList(){
+  const ks=Object.keys(recs).sort().reverse();
+  if(!ks.length){$('list').innerHTML='<p class="mute">還沒有紀錄。</p>';return}
+  $('list').innerHTML=ks.map(k=>{const r=recs[k],s=stats(r);
+    const bits=[r.bed&&'上床 '+r.bed,r.latency!=null&&'入睡 '+r.latency+' 分',r.finalWake&&'醒來 '+r.finalWake,r.up&&'起床 '+r.up,r.quality&&'品質 '+r.quality,s.eff!=null&&'效率 '+s.eff+'%'].filter(Boolean);
+    const a=pos(r.bed),b=pos(r.up);const mini=a!=null&&b!=null?'<div class="mini"><i style="left:'+a+'%;width:'+Math.max(1,b-a)+'%"></i></div>':'';
+    return '<div class="it"><div><b>'+esc(k.replace(/-/g,'/'))+' '+esc(wkOf(k))+'</b><p>'+esc(bits.join('・')||'尚未填寫')+'</p>'+mini+'</div><div class="row"><button data-e="'+esc(k)+'">編輯</button><button data-c="'+esc(k)+'">複製</button></div></div>'}).join('');
+}
+/* ---------- 分析 ---------- */
+let RANGE=7;
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const off=t=>{const m=mins(t);return m==null?null:((m-1080)+1440)%1440};
+const fromOff=o=>{const m=Math.round(o+1080)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
+const md=k=>Number(k.slice(5,7))+'/'+Number(k.slice(8));
+function cols(id,lid,items,max,ref,refTxt,warn,fmt){
+  const el=$(id);
+  if(!items.length){el.innerHTML='<p class="mute small" style="margin:auto">還沒有資料</p>';$(lid).innerHTML='';return}
+  el.innerHTML=items.map(it=>it.v==null?'<div class="col"></div>':'<div class="col"><em style="bottom:'+Math.min(100,it.v/max*100)+'%">'+esc(fmt(it.v))+'</em><i class="'+(warn(it.v)?'warn':'')+'" style="height:'+Math.min(100,it.v/max*100)+'%"></i></div>').join('')
+    +'<div class="ref" style="bottom:'+(ref/max*100)+'%"><span>'+esc(refTxt)+'</span></div>';
+  $(lid).innerHTML=items.map(it=>'<span>'+esc(md(it.k))+'</span>').join('');
+}
+function renderAnalysis(){
+  let ks=Object.keys(recs).sort();
+  if(RANGE)ks=ks.slice(-RANGE);
+  const rows=ks.map(k=>({k,r:recs[k],s:stats(recs[k])}));
+  const tst=rows.map(x=>x.s.tst).filter(v=>v!=null);
+  const lat=rows.map(x=>x.r.latency).filter(v=>v!=null);
+  const eff=rows.map(x=>x.s.eff).filter(v=>v!=null);
+  const q=rows.map(x=>x.r.quality).filter(v=>v!=null);
+  const bo=rows.map(x=>off(x.r.bed)).filter(v=>v!=null);
+  const uo=rows.map(x=>off(x.r.up)).filter(v=>v!=null);
+  const wk=rows.map(x=>x.r.wakes).filter(v=>v!=null);
+  const aT=avg(tst),aL=avg(lat),aE=avg(eff),aQ=avg(q),aB=avg(bo),aU=avg(uo);
+  const tile=(lab,val,sub,w)=>'<div><small>'+esc(lab)+'</small><b class="'+(w?'warn':'')+'">'+esc(val)+'</b><small>'+esc(sub)+'</small></div>';
+  $('kpi').innerHTML=[
+    tile('平均實際睡眠',aT==null?'—':(aT/60).toFixed(1)+' 小時',tst.length+' 晚有資料',aT!=null&&aT<420),
+    tile('平均睡著所需',aL==null?'—':Math.round(aL)+' 分鐘',lat.length+' 晚有資料',aL!=null&&aL>30),
+    tile('平均睡眠效率',aE==null?'—':Math.round(aE)+'%',eff.length+' 晚有資料',aE!=null&&aE<85),
+    tile('平均上床時間',aB==null?'—':fromOff(aB),bo.length>1?'最早到最晚差 '+hm(Math.max(...bo)-Math.min(...bo)).replace(' 0 分',''):' ',false),
+    tile('平均起床時間',aU==null?'—':fromOff(aU),uo.length>1?'最早到最晚差 '+hm(Math.max(...uo)-Math.min(...uo)).replace(' 0 分',''):' ',false),
+    tile('平均睡眠品質',aQ==null?'—':aQ.toFixed(1)+' / 5',q.length+' 晚有資料',aQ!=null&&aQ<3)
+  ].join('');
+  const tItems=rows.map(x=>({k:x.k,v:x.s.tst==null?null:x.s.tst/60}));
+  cols('cTst','lTst',tItems,Math.max(10,...tItems.map(i=>i.v||0)),7,'7 小時',v=>v<7,v=>v.toFixed(1));
+  const lItems=rows.map(x=>({k:x.k,v:x.r.latency??null}));
+  cols('cLat','lLat',lItems,Math.max(60,...lItems.map(i=>i.v||0))*1.1,30,'30 分',v=>v>30,v=>String(Math.round(v)));
+  const eItems=rows.map(x=>({k:x.k,v:x.s.eff}));
+  cols('cEff','lEff',eItems,100,85,'85%',v=>v<85,v=>v+'%');
+  // 觀察
+  const o=[];
+  if(!rows.length)o.push('先記錄幾晚，這裡會整理出規律。');
+  if(aL!=null)o.push('平均要 '+Math.round(aL)+' 分鐘才睡著'+(aL>30?'，比常用的 30 分鐘參考值長。':'，在 30 分鐘參考值以內。'));
+  if(aE!=null)o.push('睡眠效率平均 '+Math.round(aE)+'%'+(aE<85?'，代表躺在床上卻醒著的時間偏多。':'。'));
+  if(bo.length>1){const r=Math.max(...bo)-Math.min(...bo);if(r>=90)o.push('上床時間每天相差到 '+hm(r).replace(' 0 分','')+'，作息不太固定。')}
+  if(wk.length&&avg(wk)>=2)o.push('平均每晚半夜醒來 '+avg(wk).toFixed(1)+' 次。');
+  const W=rows.filter(x=>x.r.dayType==='工作日'&&x.s.tst!=null),R=rows.filter(x=>x.r.dayType==='休息日'&&x.s.tst!=null);
+  if(W.length&&R.length){const a=avg(W.map(x=>x.s.tst)),b=avg(R.map(x=>x.s.tst));o.push('休息日平均睡 '+(b/60).toFixed(1)+' 小時，工作日 '+(a/60).toFixed(1)+' 小時'+(b-a>=60?'，休息日明顯在補眠。':'。'))}
+  // 白天的咖啡因記在當天，影響的是當晚，也就是下一天那筆的入睡時間
+  const pairs=rows.map(x=>({c:x.r,n:recs[addDays(x.k,1)]})).filter(p=>p.n&&p.n.latency!=null&&(p.c.caffeine||p.c.caffeineLast));
+  const late=pairs.filter(p=>mins(p.c.caffeineLast)>=840),early=pairs.filter(p=>!(mins(p.c.caffeineLast)>=840));
+  if(late.length&&early.length)o.push('下午 2 點後還喝咖啡因的那晚，平均 '+Math.round(avg(late.map(p=>p.n.latency)))+' 分鐘睡著；較早喝完的那晚是 '+Math.round(avg(early.map(p=>p.n.latency)))+' 分鐘。');
+  $('obs').innerHTML=o.map(t=>'<li>'+esc(t)+'</li>').join('');
+}
+
+/* ---------- 原始表格 ---------- */
+const t12=t=>{const m=mins(t);if(m==null)return '';const h=Math.floor(m/60),mm=pad(m%60);return (h%12||12)+':'+mm+' '+(h<12?'AM':'PM')};
+const PROWS=[
+  ['sec','早上填寫（昨晚的睡眠）'],
+  ['日期',r=>md(r.date)],
+  ['星期幾',r=>wkOf(r.date)],
+  ['工作日或休息日',r=>r.dayType||(isRest(r.date)?'休息日':'工作日')],
+  ['就寢時間（躺上床的時間）',r=>t12(r.bed)],
+  ['嘗試入睡時間',r=>t12(r.tryT)],
+  ['睡著所需時間',r=>r.latency!=null?r.latency+' 分鐘':''],
+  ['醒來的次數（最後醒來不算）',r=>r.wakes!=null?r.wakes+' 次':''],
+  ['總計醒來的時間（最後醒來不算）',r=>r.wakeMin!=null?r.wakeMin+' 分鐘':''],
+  ['最後醒來時間',r=>t12(r.finalWake)],
+  ['起床時間',r=>t12(r.up)],
+  ['自覺睡眠品質如何？（說明 1）',r=>r.quality??''],
+  ['有無使用鬧鐘？（說明 2）',r=>r.alarm||''],
+  ['備註',r=>r.note||''],
+  ['sec','睡前填寫（今天白天）'],
+  ['有多少次小睡？',r=>r.naps!=null?r.naps+' 次':''],
+  ['小睡總共幾分鐘？',r=>r.napMin!=null?r.napMin+' 分鐘':''],
+  ['總共喝多少酒？（cc／種類）',r=>r.alcohol||''],
+  ['最後一次喝酒的時間？',r=>t12(r.alcoholLast)],
+  ['總共喝多少咖啡因飲料？（咖啡、茶、可樂等）（cc／種類）',r=>r.caffeine||''],
+  ['最後一次咖啡因飲料的時間？',r=>t12(r.caffeineLast)],
+  ['是否使用任何幫助睡眠的藥物？藥物名稱／劑量',r=>r.med||''],
+  ['服藥時間',r=>t12(r.medTime)],
+  ['照光',r=>r.light||''],
+  ['運動',r=>r.exercise||'']
+];
+const NOTE1='說明 1：1＝非常差，2＝差，3＝普通，4＝好，5＝非常好';
+const NOTE2='說明 2：被別人或鬧鐘叫醒填「是」；自然醒，或在鬧鐘響前就自己醒來填「否」';
+const CN='一二三四五六七八九十';
+function addDays(s,n){const [y,m,d]=s.split('-').map(Number);const x=new Date(y,m-1,d+n);return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate())}
+function weeks(){
+  const ks=Object.keys(recs).sort();if(!ks.length)return [];
+  const out=[];let start=ks[0];const last=ks[ks.length-1];
+  while(start<=last){const days=[...Array(7)].map((_,i)=>addDays(start,i));
+    if(days.some(d=>recs[d]))out.push(days);start=addDays(start,7)}
+  return out;
+}
+const wkTitle=i=>'第'+(i<10?CN[i]:String(i+1))+'星期的睡眠日記';
+const profLine=()=>'姓名：'+(prof.name||'')+'　性別：'+(prof.sex||'')+'　年齡：'+(prof.age||'')+'　病歷號碼：'+(prof.mrn||'');
+function grid(days){
+  return PROWS.map(([lab,f])=>lab==='sec'?{sec:f}:{lab,cells:days.map(d=>recs[d]?String(f(recs[d])):(lab==='日期'?md(d):lab==='星期幾'?wkOf(d):''))});
+}
+function renderPaper(){
+  const W=weeks();
+  if(!W.length){$('paperView').innerHTML='<p class="mute" style="margin-top:12px">還沒有紀錄。</p>';return}
+  $('paperView').innerHTML=W.map((days,i)=>'<div class="scroll"><table class="paper"><caption>'+esc(wkTitle(i))+'</caption><tbody>'+
+    grid(days).map(g=>g.sec?'<tr class="sec"><td colspan="8">'+esc(g.sec)+'</td></tr>':'<tr><td>'+esc(g.lab)+'</td>'+g.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+
+    '</tbody></table></div>').join('')+'<p class="mute small" style="margin-top:10px">'+esc(NOTE1)+'<br>'+esc(NOTE2)+'</p>';
+}
+function csvText(sep){
+  const q=v=>{v=String(v??'');return sep===','&&/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v.replace(/\t|\n/g,' ')};
+  const L=[];
+  weeks().forEach((days,i)=>{
+    L.push(q(wkTitle(i)));L.push(q(profLine()));
+    grid(days).forEach(g=>L.push(g.sec?q('【'+g.sec+'】'):[g.lab,...g.cells].map(q).join(sep)));
+    L.push('');
+  });
+  L.push(q(NOTE1));L.push(q(NOTE2));
+  return L.join('\r\n');
+}
+function printHtml(){
+  const body=weeks().map((days,i)=>'<section><h1>'+esc(wkTitle(i))+'</h1><p class="p">'+esc(profLine())+'</p><table>'+
+    grid(days).map(g=>g.sec?'<tr class="s"><td colspan="8">'+esc(g.sec)+'</td></tr>':'<tr><th>'+esc(g.lab)+'</th>'+g.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+
+    '</table><p class="n">'+esc(NOTE1)+'<br>'+esc(NOTE2)+'</p></section>').join('');
+  return '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>睡眠日誌</title><style>@page{size:A4 landscape;margin:12mm}body{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;color:#000;margin:0}section{page-break-after:always;padding:8px}section:last-child{page-break-after:auto}h1{font-size:20px;text-align:center;margin:0 0 6px}.p{font-size:13px;margin:0 0 8px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #000;padding:4px 6px;text-align:center}th{text-align:left;font-weight:500;width:30%}.s td{background:#e6e6e6;font-weight:700;text-align:left}.n{font-size:11px;margin-top:8px}</style></head><body>'+body+'<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>';
+}
+
+function renderHero(){
+  const ks=Object.keys(recs).sort();const k=ks[ks.length-1];
+  const tile=(l,v,sub,w)=>'<div><small>'+esc(l)+'</small><b class="'+(w?'warn':'')+'">'+esc(v)+'</b><em>'+esc(sub)+'</em></div>';
+  if(!k){$('hero').innerHTML=tile('最近一晚','—','還沒有紀錄')+tile('實際睡眠','—',' ')+tile('睡著所需','—',' ')+tile('睡眠效率','—',' ');return}
+  const r=recs[k],s=stats(r);
+  $('hero').innerHTML=tile('最近一晚',md(k),'週'+wkOf(k).slice(2)+'・'+(r.bed||'—')+' 上床 → '+(r.up||'—')+' 起床')
+    +tile('實際睡眠',s.tst==null?'—':hm(s.tst).replace(' 小時 ','h ').replace(' 分','m'),s.tst==null?'缺醒來時間':'建議 7 小時以上',s.tst!=null&&s.tst<420)
+    +tile('睡著所需',r.latency==null?'—':r.latency+' 分',r.latency==null?' ':'參考 30 分內',r.latency>30)
+    +tile('睡眠效率',s.eff==null?'—':s.eff+'%',s.eff==null?'缺起床時間':'參考 85% 以上',s.eff!=null&&s.eff<85);
+}
+function render(){renderHero();renderTL();renderList();renderAnalysis();renderPaper()}
+
+function paperText(r){
+  const v=x=>x==null||x===''?'':x;
+  return ['日期：'+r.date.replace(/-/g,'/')+'　'+wkOf(r.date)+'　'+v(r.dayType),
+  '【早上填】','就寢時間：'+v(r.bed),'嘗試入睡時間：'+v(r.tryT),'睡著所需時間：'+(r.latency!=null?r.latency+' 分鐘':''),
+  '醒來的次數：'+(r.wakes!=null?r.wakes+' 次':''),'總計醒來的時間：'+(r.wakeMin!=null?r.wakeMin+' 分鐘':''),
+  '最後醒來時間：'+v(r.finalWake),'起床時間：'+v(r.up),'自覺睡眠品質：'+v(r.quality),'有無使用鬧鐘：'+v(r.alarm),'備註：'+v(r.note),
+  '【睡前填】','小睡次數：'+(r.naps!=null?r.naps+' 次':''),'小睡總共：'+(r.napMin!=null?r.napMin+' 分鐘':''),
+  '喝酒：'+v(r.alcohol),'最後喝酒時間：'+v(r.alcoholLast),'咖啡因飲料：'+v(r.caffeine),'最後咖啡因時間：'+v(r.caffeineLast),
+  '助眠藥物：'+v(r.med)+(r.medTime?'　時間 '+r.medTime:''),'照光：'+v(r.light),'運動：'+v(r.exercise)].join('\n');
+}
+
+function build(){
+  const json=JSON.stringify(recs).replace(/</g,'\\u003c');
+  const pj=JSON.stringify(prof).replace(/</g,'\\u003c');
+  return SRC.replace(/(<script id="sd" type="application\/json">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b)
+    .replace(/(<script id="sp" type="application\/json">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+pj+b);
+}
+async function persist(note){
+  try{localStorage.setItem(LS,JSON.stringify(recs));localStorage.setItem(LS+'-p',JSON.stringify(prof));$('msg').textContent=note;$('expMsg').textContent=''}
+  catch(e){$('msg').textContent='儲存失敗：這個瀏覽器不允許存資料（可能是無痕模式）。'}
+}
+
+$('date').addEventListener('change',()=>setDate($('date').value));
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',calc));
+$('save').addEventListener('click',()=>{
+  const r=readForm();if(!r.date){$('msg').textContent='請先選日期。';return}
+  recs[r.date]=r;render();persist('已儲存 '+r.date.replace(/-/g,'/'));
+});
+$('clear').addEventListener('click',()=>{fillForm(null);$('msg').textContent='已清空表格（尚未儲存）'});
+$('del').addEventListener('click',()=>{
+  const d=$('date').value;if(!recs[d]){$('msg').textContent='這天沒有存過的紀錄。';return}
+  if($('del').dataset.sure!==d){$('del').dataset.sure=d;$('del').textContent='再按一次確認刪除';return}
+  delete recs[d];$('del').dataset.sure='';$('del').textContent='刪除這天';fillForm(null);render();persist('已刪除 '+d.replace(/-/g,'/'));
+});
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e){setDate(b.dataset.e);$('sForm').scrollIntoView({behavior:'smooth',block:'center'})}
+  if(b.dataset.c){const t=paperText(recs[b.dataset.c]);
+    try{await navigator.clipboard.writeText(t);b.textContent='已複製';setTimeout(()=>b.textContent='複製',1500)}
+    catch(err){const box=$('copyBox');box.style.display='block';box.value=t;box.focus();box.select()}}
+});
+
+
+
+/* ---------- 分頁與導覽 ---------- */
+const SECS={log:[['sForm','填寫'],['sExp','匯出'],['sRec','紀錄']],ana:[['sSum','摘要'],['sCh','圖表'],['sTl','時間軸']]};
+let TAB='log';
+function showTab(t,keepScroll){
+  TAB=t;$('pLog').hidden=t!=='log';$('pAna').hidden=t!=='ana';
+  $('tabLog').setAttribute('aria-selected',t==='log');$('tabAna').setAttribute('aria-selected',t==='ana');
+  $('dLog').setAttribute('aria-pressed',t==='log');$('dAna').setAttribute('aria-pressed',t==='ana');
+  $('dnav').innerHTML=SECS[t].map(([id,l])=>'<a href="#'+id+'" data-s="'+id+'">'+l+'</a>').join('');
+  try{localStorage.setItem(LS+'-tab',t)}catch(e){}
+  if(!keepScroll)window.scrollTo(0,0);
+  spy();
+}
+function spy(){
+  const ids=SECS[TAB].map(x=>x[0]);let cur=ids[0];
+  for(const id of ids){const r=$(id).getBoundingClientRect();if(r.top<window.innerHeight*0.4)cur=id}
+  $('dnav').querySelectorAll('a').forEach(a=>a.classList.toggle('on',a.dataset.s===cur));
+}
+window.addEventListener('scroll',spy,{passive:true});
+['tabLog','dLog'].forEach(id=>$(id).addEventListener('click',()=>showTab('log')));
+['tabAna','dAna'].forEach(id=>$(id).addEventListener('click',()=>showTab('ana')));
+$('dnav').addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();
+  const el=$(a.dataset.s);if(el.tagName==='DETAILS')el.open=true;
+  el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
+let t0='log';try{t0=localStorage.getItem(LS+'-tab')||'log'}catch(e){}
+showTab(t0==='ana'?'ana':'log',true);
+$('toToday').addEventListener('click',()=>setDate(today()));
+$('range').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;RANGE=Number(b.dataset.r);
+  $('range').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));renderAnalysis()});
+const PF={pName:'name',pSex:'sex',pAge:'age',pMrn:'mrn'};
+for(const id in PF){$(id).value=prof[PF[id]]||'';$(id).addEventListener('input',()=>{prof[PF[id]]=$(id).value.trim();renderPaper()})}
+$('saveProf').addEventListener('click',()=>{persist('');$('expMsg').textContent='已儲存基本資料'});
+function dl(filename,blob){
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),2000);$('expMsg').textContent='已下載 '+filename;
+}
+$('bkInBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('bkIn').click()}});
+$('bkOut').addEventListener('click',()=>dl('睡眠日誌_備份_'+stamp()+'.json',new Blob([JSON.stringify({v:1,recs,prof},null,1)],{type:'application/json'})));
+$('bkIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());const r=d.recs||d;if(typeof r!=='object')throw 0;
+    let n=0;for(const k in r)if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&r[k]&&typeof r[k]==='object'){recs[k]=r[k];n++}
+    if(d.prof&&typeof d.prof==='object'){prof=Object.assign({},d.prof);for(const id in PF)$(id).value=prof[PF[id]]||''}
+    persist('');setDate($('date').value);render();$('expMsg').textContent='已匯入 '+n+' 筆紀錄';
+  }catch(err){$('expMsg').textContent='這個檔案不是睡眠日誌的備份。'}
+  e.target.value='';
+});
+const stamp=()=>today().replace(/-/g,'');
+$('dlHtml').addEventListener('click',()=>{if(!weeks().length){$('expMsg').textContent='還沒有紀錄。';return}
+  dl('睡眠日誌_列印版_'+stamp()+'.html',new Blob([printHtml()],{type:'text/html'}))});
+$('dlCsv').addEventListener('click',()=>{if(!weeks().length){$('expMsg').textContent='還沒有紀錄。';return}
+  dl('睡眠日誌_'+stamp()+'.csv',new Blob(['﻿'+csvText(',')],{type:'text/csv'}))});
+$('cpTsv').addEventListener('click',async()=>{const t=csvText('\t');
+  try{await navigator.clipboard.writeText(t);$('expMsg').textContent='已複製，可以直接貼到 Excel 或 Google 試算表。'}
+  catch(e){const box=$('copyBox');box.style.display='block';box.value=t;box.focus();box.select();$('expMsg').textContent='請在下方文字框按複製。'}});
+
+document.querySelectorAll('.chips').forEach(c=>{const sel=$(c.dataset.for);
+  c.innerHTML=[...sel.options].filter(o=>o.value).map(o=>'<button type="button" data-v="'+esc(o.value)+'" aria-pressed="false">'+esc(c.dataset.for==='quality'?o.value:o.textContent)+'</button>').join('');
+  c.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel.value=sel.value===b.dataset.v?'':b.dataset.v;sel.classList.remove('hit');calc()})});
+setDate(today());
+render();
+}
+</script>
+</body>
+</html>
